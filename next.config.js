@@ -38,6 +38,14 @@ const config = {
         protocol: "https",
         hostname: "img.youtube.com",
       },
+      // Supabase Storage media. The explicit pattern comes from the env when
+      // build args provide it; the wildcard keeps the optimizer working in
+      // Docker builds where only runtime env is present.
+      {
+        protocol: "https",
+        hostname: "**.supabase.co",
+        pathname: "/storage/v1/object/public/**",
+      },
       ...(process.env.SUPABASE_STORAGE_PUBLIC_URL
         ? [
             new URL(
