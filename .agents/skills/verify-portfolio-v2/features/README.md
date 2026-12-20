@@ -20,3 +20,4 @@ For each feature, record the action and visible result, origin, viewport, consol
 - [TIL direct detail](til-detail.md)
 - [Projects gallery](projects-gallery.md)
 - [About and experience](about-experience.md)
+- [Supabase keepalive and media check](supabase-keepalive.md)
