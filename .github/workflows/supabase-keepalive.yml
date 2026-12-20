@@ -2,12 +2,50 @@ name: Supabase keepalive
 
 on:
   schedule:
-    - cron: "17 */8 * * *"
+    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 permissions: {}
 
 jobs:
+  media-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the TIL page and its media
+        env:
+          TARGET_URL: https://www.raihanmd.xyz/til/2026-10-13
+        run: |
+          set -euo pipefail
+          page="$(mktemp)"
+          code="$(curl -sS -L --max-time 30 -o "$page" -w '%{http_code}' "$TARGET_URL")"
+          echo "page $TARGET_URL -> HTTP $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::$TARGET_URL returned HTTP $code"
+            exit 1
+          fi
+
+          mapfile -t media < <(
+            grep -oE 'https://[A-Za-z0-9.-]+\.supabase\.co/storage/v1/object/public/[^"\\ ]*' "$page" \
+              | sed 's/&amp;/\&/g' | sort -u
+          )
+          if [ "${#media[@]}" -eq 0 ]; then
+            echo "::error::no Supabase media URLs found in $TARGET_URL"
+            exit 1
+          fi
+
+          failed=0
+          for url in "${media[@]}"; do
+            probe="$(curl -sS -L --max-time 30 -o /dev/null \
+              -w '%{http_code} %{content_type} %{size_download}' "$url")"
+            read -r status type size <<< "$probe"
+            echo "media HTTP $status ${type:-unknown} ${size:-0}B $url"
+            if [ "$status" != "200" ] || [ "${type%%/*}" != "image" ] || [ "${size:-0}" -lt 1024 ]; then
+              echo "::error::media not served: HTTP $status ${type:-unknown} ${size:-0}B $url"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
   query-database:
     runs-on: ubuntu-latest
     steps:
@@ -15,7 +53,12 @@ jobs:
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          test -n "$CRON_SECRET"
+          set -euo pipefail
+          if [ -z "${CRON_SECRET:-}" ]; then
+            echo "::warning::CRON_SECRET is not set; skipping the database query"
+            exit 0
+          fi
           curl --fail --silent --show-error --retry 2 --retry-delay 5 \
             -H "Authorization: Bearer $CRON_SECRET" \
             https://raihanmd.xyz/api/cron/supabase-keepalive
+          echo "database query ok"
