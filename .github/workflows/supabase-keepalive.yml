@@ -58,7 +58,15 @@ jobs:
             echo "::warning::CRON_SECRET is not set; skipping the database query"
             exit 0
           fi
-          curl --fail --silent --show-error --retry 2 --retry-delay 5 \
+          body="$(mktemp)"
+          status="$(curl --silent --show-error --retry 2 --retry-delay 5 \
+            -o "$body" -w '%{http_code}' \
             -H "Authorization: Bearer $CRON_SECRET" \
-            https://raihanmd.xyz/api/cron/supabase-keepalive
-          echo "database query ok"
+            https://raihanmd.xyz/api/cron/supabase-keepalive)" || true
+          echo "keepalive HTTP $status"
+          cat "$body"
+          echo
+          if [ "$status" != "200" ]; then
+            echo "::error::keepalive endpoint returned HTTP $status"
+            exit 1
+          fi

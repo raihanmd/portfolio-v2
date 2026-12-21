@@ -26,7 +26,7 @@ The media check is a monitor. Storage reads can be answered by Supabase's CDN wi
 
 Media check: fetch `https://www.raihanmd.xyz/til/2026-10-13`, collect `https://<ref>.supabase.co/storage/v1/object/public/...` URLs from the HTML, then request each one. Expect HTTP 200, an `image/*` content type, and a non-trivial body. A missing object returns HTTP 400 with `application/json`, so the check fails on both status and content type.
 
-Database query: send `GET` with `Authorization: Bearer $CRON_SECRET` to the endpoint. Expect HTTP 200 and `{"ok":true}`. A 503 means one or both server settings are missing; 401 means the bearer secret does not match; 502 means the database connection or query failed; 404 means the route is not deployed at that origin. The workflow skips this step with a warning when `CRON_SECRET` is absent.
+Database query: send `GET` with `Authorization: Bearer $CRON_SECRET` to the endpoint. Expect HTTP 200 and `{"ok":true}`. A 503 means one or both server settings are missing; 401 means the bearer secret does not match; 502 means the database connection or query failed. A 502 body carries `code` (Node errno or Postgres SQLSTATE, or `UNKNOWN`) and a URL-redacted `reason`, which distinguishes a DNS/network failure (`ENOTFOUND`, `ENETUNREACH`, `ECONNREFUSED`) from a credential or TLS failure (`28P01`, `28000`, certificate errors). The workflow prints that body in the run log. The workflow skips this step with a warning when `CRON_SECRET` is absent.
 
 Run `gh workflow run supabase-keepalive.yml`, then `gh run list --workflow=supabase-keepalive.yml`. Record run URL, result, origin, status, timestamp, and commit; never record the secret or database URL.
 
