@@ -47,12 +47,29 @@ export async function GET(request: Request) {
     connectionTimeoutMillis: 10_000,
   });
 
+  // node-postgres emits async "error" events on the client (e.g. when the
+  // server drops a connection after socket setup). Without a listener Node
+  // treats that as an uncaught exception and kills the whole Next.js server,
+  // which surfaces as a plain-text proxy 502 instead of our JSON response.
+  let clientError: Error | null = null;
+  client.on("error", (error) => {
+    clientError =
+      error instanceof Error ? error : new Error("Database connection error");
+    console.error("Supabase keepalive client error", describeFailure(error));
+  });
+
+  const failIfClientErrored = () => {
+    if (clientError) throw new Error(clientError.message);
+  };
+
   try {
     await client.connect();
+    failIfClientErrored();
     await client.query("SELECT 1");
+    failIfClientErrored();
     return Response.json({ ok: true });
   } catch (error) {
-    const failure = describeFailure(error);
+    const failure = describeFailure(clientError ?? error);
     console.error("Supabase keepalive database query failed", failure);
     return Response.json(
       { error: "Database query failed", ...failure },
