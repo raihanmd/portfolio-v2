@@ -45,28 +45,3 @@ jobs:
             fi
           done
           exit "$failed"
-
-  query-database:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Run the Next.js keepalive endpoint
-        env:
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
-        run: |
-          set -euo pipefail
-          if [ -z "${CRON_SECRET:-}" ]; then
-            echo "::warning::CRON_SECRET is not set; skipping the database query"
-            exit 0
-          fi
-          body="$(mktemp)"
-          status="$(curl --silent --show-error --retry 2 --retry-delay 5 \
-            -o "$body" -w '%{http_code}' \
-            -H "Authorization: Bearer $CRON_SECRET" \
-            https://raihanmd.xyz/api/cron/supabase-keepalive)" || true
-          echo "keepalive HTTP $status"
-          cat "$body"
-          echo
-          if [ "$status" != "200" ]; then
-            echo "::error::keepalive endpoint returned HTTP $status"
-            exit 1
-          fi
